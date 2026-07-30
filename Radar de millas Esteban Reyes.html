@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Radar de Millas</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --ink:#1c2421;
+    --paper:#f6f3ec;
+    --rule:#d8d2c2;
+    --rust:#b5491f;
+    --rust-dark:#8a3815;
+    --moss:#3f5d44;
+    --moss-light:#e7ede4;
+    --amber:#c98a2c;
+    --mono: 'JetBrains Mono', 'Courier New', monospace;
+    --serif: 'Tiempos','Georgia','Times New Roman', serif;
+    --sans: 'Inter', -apple-system, 'Segoe UI', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:var(--sans);
+    line-height:1.45;
+  }
+  .wrap{max-width:880px;margin:0 auto;padding:28px 20px 60px;}
+
+  .masthead{
+    border-bottom:3px solid var(--ink);
+    padding-bottom:14px;
+    margin-bottom:22px;
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+  .masthead h1{
+    font-family:var(--serif);
+    font-size:30px;
+    font-weight:700;
+    margin:0;
+    letter-spacing:-0.01em;
+  }
+  .masthead h1 .needle{color:var(--rust);}
+  .masthead .tagline{
+    font-family:var(--mono);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:#6b6456;
+  }
+
+  .panel{
+    background:#fff;
+    border:1px solid var(--rule);
+    border-radius:2px;
+    padding:20px;
+    margin-bottom:18px;
+  }
+  .panel-label{
+    font-family:var(--mono);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.1em;
+    color:var(--rust);
+    margin:0 0 12px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .panel-label .num{
+    background:var(--ink);color:var(--paper);
+    width:18px;height:18px;border-radius:50%;
+    display:inline-flex;align-items:center;justify-content:center;
+    font-size:10px;
+  }
+
+  label.field-label{
+    display:block;font-size:12px;color:#6b6456;margin-bottom:5px;font-weight:600;
+  }
+  input[type=text], input[type=number]{
+    width:100%;
+    padding:10px 12px;
+    border:1.5px solid var(--rule);
+    border-radius:3px;
+    font-size:15px;
+    font-family:var(--sans);
+    background:var(--paper);
+    color:var(--ink);
+  }
+  input:focus{outline:none;border-color:var(--rust);}
+
+  .row{display:flex;gap:12px;flex-wrap:wrap;}
+  .row > div{flex:1;min-width:160px;}
+
+  .dropzone{
+    border:2px dashed var(--rule);
+    border-radius:4px;
+    padding:22px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s, background .15s;
+    font-size:14px;
+    color:#6b6456;
+  }
+  .dropzone:hover, .dropzone.drag{
+    border-color:var(--rust);
+    background:var(--moss-light);
+  }
+  .dropzone strong{color:var(--ink);}
+  .dropzone .filename{
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--moss);
+    margin-top:8px;
+  }
+  input[type=file]{display:none;}
+
+  .btn{
+    background:var(--rust);
+    color:#fff;
+    border:none;
+    padding:12px 22px;
+    font-size:14px;
+    font-weight:700;
+    border-radius:3px;
+    cursor:pointer;
+    font-family:var(--sans);
+    letter-spacing:.01em;
+    transition:background .15s;
+  }
+  .btn:hover{background:var(--rust-dark);}
+  .btn:disabled{background:#c9c2b2;cursor:not-allowed;}
+  .btn.secondary{
+    background:transparent;color:var(--ink);border:1.5px solid var(--ink);
+  }
+  .btn.secondary:hover{background:var(--ink);color:#fff;}
+
+  .actions{display:flex;justify-content:space-between;align-items:center;margin-top:16px;flex-wrap:wrap;gap:10px;}
+
+  .status{
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--moss);
+    margin-top:10px;
+    min-height:16px;
+  }
+  .status.err{color:var(--rust);}
+
+  .progressbar{
+    height:4px;background:var(--rule);border-radius:2px;overflow:hidden;margin-top:10px;display:none;
+  }
+  .progressbar .fill{
+    height:100%;background:var(--moss);width:0%;transition:width .2s;
+  }
+
+  table{width:100%;border-collapse:collapse;font-size:14px;}
+  thead th{
+    text-align:left;
+    font-family:var(--mono);
+    font-size:10.5px;
+    text-transform:uppercase;
+    letter-spacing:.06em;
+    color:#6b6456;
+    border-bottom:2px solid var(--ink);
+    padding:8px 6px;
+  }
+  tbody td{
+    padding:9px 6px;
+    border-bottom:1px solid var(--rule);
+  }
+  tbody tr.in-range{background:var(--moss-light);}
+  tbody tr.out-range td{color:#9b9484;}
+  .dist-val{font-family:var(--mono);font-weight:700;}
+  .in-range .dist-val{color:var(--moss);}
+  .badge{
+    font-family:var(--mono);
+    font-size:10px;
+    padding:2px 7px;
+    border-radius:10px;
+    font-weight:700;
+  }
+  .badge.yes{background:var(--moss);color:#fff;}
+  .badge.no{background:#e3ddd0;color:#8a8270;}
+  .badge.fail{background:var(--amber);color:#fff;}
+
+  .summary-bar{
+    display:flex;gap:18px;margin-bottom:16px;flex-wrap:wrap;
+  }
+  .summary-card{
+    flex:1;min-width:120px;
+    background:#fff;border:1px solid var(--rule);border-radius:3px;
+    padding:14px 16px;
+  }
+  .summary-card .n{font-family:var(--serif);font-size:28px;font-weight:700;line-height:1;}
+  .summary-card .l{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:#6b6456;margin-top:4px;}
+  .summary-card.hit .n{color:var(--moss);}
+  .summary-card.miss .n{color:#9b9484;}
+
+  .empty-state{
+    text-align:center;padding:40px 20px;color:#9b9484;font-size:14px;
+  }
+
+  .table-controls{
+    display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:10px;
+  }
+  select{
+    padding:6px 10px;border:1.5px solid var(--rule);border-radius:3px;font-size:13px;background:#fff;font-family:var(--sans);
+  }
+
+  footer{
+    margin-top:30px;font-family:var(--mono);font-size:11px;color:#9b9484;text-align:center;
+  }
+  .hint{font-size:12px;color:#9b9484;margin-top:6px;line-height:1.4;}
+  .manual-toggle{
+    font-size:12px;color:var(--rust);cursor:pointer;text-decoration:underline;margin-top:10px;display:inline-block;
+  }
+  textarea{
+    width:100%;min-height:90px;padding:10px 12px;border:1.5px solid var(--rule);border-radius:3px;font-family:var(--mono);font-size:13px;background:var(--paper);color:var(--ink);resize:vertical;
+  }
+
+  ol.quicklist{
+    list-style:none;margin:0;padding:0;counter-reset:ql;
+  }
+  ol.quicklist li{
+    counter-increment:ql;
+    display:flex;justify-content:space-between;align-items:center;gap:12px;
+    padding:10px 4px;border-bottom:1px solid var(--rule);
+    font-size:14px;
+  }
+  ol.quicklist li:last-child{border-bottom:none;}
+  ol.quicklist li::before{
+    content:counter(ql)".";
+    font-family:var(--mono);color:#9b9484;font-size:12px;margin-right:6px;
+  }
+  .ql-load{
+    font-family:var(--mono);font-size:11px;font-weight:700;
+    background:var(--ink);color:var(--paper);
+    padding:3px 8px;border-radius:10px;white-space:nowrap;
+  }
+  .ql-date{
+    font-family:var(--mono);font-size:11px;font-weight:700;
+    background:var(--amber);color:#fff;
+    padding:3px 8px;border-radius:10px;white-space:nowrap;
+  }
+  .ql-date-none{background:#e3ddd0;color:#8a8270;}
+  .ql-route{font-family:var(--sans);color:var(--ink);flex:1;}
+  .ql-arrow{color:var(--rust);font-weight:700;}
+  .ql-dist{font-family:var(--mono);font-weight:700;color:var(--moss);white-space:nowrap;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="masthead">
+    <h1>Radar de <span class="needle">Millas</span></h1>
+    <div class="tagline">Filtro rápido · línea recta · aprox.</div>
+  </div>
+  <div style="margin-top:-14px;margin-bottom:22px;font-family:var(--mono);font-size:12px;letter-spacing:.05em;color:#6b6456;">Esteban Reyes</div>
+
+  <div class="panel">
+    <p class="panel-label"><span class="num">1</span> Origen</p>
+    <div class="row">
+      <div>
+        <label class="field-label" for="origin">Ciudad, Estado</label>
+        <input type="text" id="origin" placeholder="Bellefontaine, OH" value="Bellefontaine, OH">
+      </div>
+      <div style="max-width:140px;">
+        <label class="field-label" for="radius">Radio (millas)</label>
+        <input type="number" id="radius" value="200">
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <p class="panel-label"><span class="num">2</span> Destinos</p>
+
+    <div class="dropzone" id="dropzone">
+      <div>📂 Arrastra tu archivo <strong>.xlsx</strong> aquí, o haz clic para elegirlo</div>
+      <div class="hint">Lee automáticamente las columnas <strong>I</strong> (ciudad), <strong>J</strong> (estado) y <strong>L</strong> (Delivery appt.) a partir de la fila 3, y solo conserva las filas donde la columna <strong>P</strong> (Regresos) diga <strong>Broker</strong> — formato VanGuard TMS.</div>
+      <div class="filename" id="filename"></div>
+      <input type="file" id="fileInput" accept=".xlsx,.xls">
+    </div>
+
+    <span class="manual-toggle" id="manualToggle">…o pega una lista de ciudades/estados a mano</span>
+    <div id="manualBox" style="display:none;margin-top:10px;">
+      <textarea id="manualText" placeholder="THREE RIVERS	MI&#10;LOUISVILLE	KY&#10;SAN LUIS POTOSI	S.L.P."></textarea>
+      <div class="hint">Una ciudad por línea. Separa ciudad y estado con tabulación, coma, o "—".</div>
+    </div>
+
+    <div class="actions">
+      <button class="btn" id="calcBtn" disabled>Calcular distancias</button>
+      <span class="status" id="status"></span>
+    </div>
+    <div class="progressbar" id="progressbar"><div class="fill" id="progressfill"></div></div>
+  </div>
+
+  <div id="resultsArea"></div>
+
+  <footer>distancia en línea recta (haversine) · confirma rutas reales en Google Maps antes de programar</footer>
+</div>
+
+<script>
+// ---------- Base de coordenadas conocidas (rápido, sin red) ----------
+const KNOWN = {
+"three rivers|mi":[41.9445,-85.6336],
+"enid|ok":[36.3956,-97.8784],
+"sanford|nc":[35.4799,-79.1803],
+"weslaco|tx":[26.1597,-97.9908],
+"louisville|ky":[38.2527,-85.7585],
+"plymouth|in":[41.3434,-86.3097],
+"duncan|sc":[34.9385,-82.1418],
+"hammond|in":[41.5834,-87.5000],
+"simpsonville|ky":[38.2231,-85.3508],
+"san luis potosi|s.l.p.":[22.1565,-100.9855],
+"montgomery|al":[32.3668,-86.3000],
+"guanajuato|gto.":[21.0190,-101.2574],
+"chattanooga|tn":[35.0456,-85.3097],
+"madison|ms":[32.4637,-90.1284],
+"wooster|oh":[40.8051,-81.9351],
+"warren|mi":[42.5145,-83.0147],
+"new braunfels|tx":[29.7030,-98.1245],
+"houston|tx":[29.7604,-95.3698],
+"temple|tx":[31.0982,-97.3428],
+"loveland|co":[40.3978,-105.0750],
+"murfreesboro|tn":[35.8456,-86.3903],
+"spring hill|tn":[35.7512,-86.9300],
+"waverly|tn":[36.0867,-87.7944],
+"rochester hill|mi":[42.6583,-83.1499],
+"rochester hills|mi":[42.6583,-83.1499],
+"lewisburg|tn":[35.4492,-86.7902],
+"greer|sc":[34.9382,-82.2271],
+"queretaro|qro.":[20.5888,-100.3899],
+"collierville|tn":[35.0420,-89.6645],
+"toledo|oh":[41.6528,-83.5379],
+"oklahoma city|ok":[35.4676,-97.5164],
+"bellefontaine|oh":[40.3617,-83.7607],
+"memphis|tn":[35.1495,-90.0490],
+"brook park|oh":[41.4017,-81.8407],
+"columbus|in":[39.2014,-85.9214],
+"charleston|sc":[32.7765,-79.9311],
+"coldwater|mi":[41.9408,-84.9816],
+"desoto|tx":[32.5896,-96.8570],
+"detroit|mi":[42.3314,-83.0458],
+"elgin|il":[42.0354,-88.2826],
+"fountain inn|sc":[34.6904,-82.1873],
+"fremont|ca":[37.5485,-121.9886],
+"gainesville|ga":[34.2979,-83.8241],
+"grand prairie|tx":[32.7459,-96.9978],
+"laredo|tx":[27.5306,-99.4803],
+"normal|il":[40.5142,-88.9906],
+"pataskala|oh":[39.9931,-82.6679],
+"redlands|ca":[34.0556,-117.1825],
+"santa fe springs|ca":[33.9456,-118.0859],
+"sumter|sc":[33.9204,-80.3414],
+"tuscaloosa|al":[33.2098,-87.5692],
+"wilmer|tx":[32.5990,-96.6975],
+"youngsville|nc":[36.0301,-78.5683],
+"auburn hills|mi":[42.6875,-83.2341],
+"nuevo laredo|tam.":[27.4862,-99.5075],
+"pesqueria|n.l.":[25.7783,-100.0539],
+"san luis potosi|slp":[22.1565,-100.9855],
+"saltillo|coah.":[25.4232,-101.0053],
+"monterrey|n.l.":[25.6866,-100.3161],
+"silao|gto.":[20.9434,-101.4280],
+"irapuato|gto.":[20.6767,-101.3559],
+"celaya|gto.":[20.5234,-100.8157],
+"leon|gto.":[21.1226,-101.6818],
+"aguascalientes|ags.":[21.8853,-102.2916],
+"puebla|pue.":[19.0414,-98.2063],
+"toluca|mex.":[19.2826,-99.6557],
+"ramos arizpe|coah.":[25.5378,-100.9469],
+};
+
+const stateNorm = s => s.trim().toLowerCase().replace(/\.$/,'').replace(/\s+/g,' ');
+
+function lookupKey(city, state){
+  const c = city.trim().toLowerCase().replace(/\s+/g,' ');
+  const s = state.trim().toLowerCase();
+  return c+"|"+s;
+}
+
+function tryKnown(city, state){
+  let key = lookupKey(city, state);
+  if(KNOWN[key]) return KNOWN[key];
+  // try without trailing dot on state
+  let s2 = state.trim().toLowerCase().replace(/\.$/,'');
+  key = city.trim().toLowerCase()+"|"+s2;
+  if(KNOWN[key]) return KNOWN[key];
+  // try with dot added
+  let s3 = state.trim().toLowerCase()+".";
+  key = city.trim().toLowerCase()+"|"+s3;
+  if(KNOWN[key]) return KNOWN[key];
+  return null;
+}
+
+// ---------- Geocoding fallback vía Nominatim (cache en memoria) ----------
+const geoCache = {};
+async function geocode(city, state){
+  const key = lookupKey(city,state);
+  if(geoCache[key]) return geoCache[key];
+  const known = tryKnown(city, state);
+  if(known){ geoCache[key]=known; return known; }
+
+  const isMX = /^[a-z]\.{0,1}[a-z]{0,2}\.?$/i.test(state.trim()) === false && state.trim().length>2 && !/^[A-Z]{2}$/.test(state.trim());
+  const query = `${city}, ${state}`;
+  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
+  try{
+    const res = await fetch(url, {headers:{'Accept':'application/json'}});
+    if(!res.ok) throw new Error('http '+res.status);
+    const data = await res.json();
+    if(data && data.length>0){
+      const coords = [parseFloat(data[0].lat), parseFloat(data[0].lon)];
+      geoCache[key]=coords;
+      return coords;
+    }
+    return null;
+  }catch(e){
+    return null;
+  }
+}
+
+function haversine(lat1,lon1,lat2,lon2){
+  const R = 3958.8; // miles
+  const toRad = d => d*Math.PI/180;
+  const dLat = toRad(lat2-lat1);
+  const dLon = toRad(lon2-lon1);
+  const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+  return R * 2*Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+// ---------- UI wiring ----------
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const filenameEl = document.getElementById('filename');
+const calcBtn = document.getElementById('calcBtn');
+const statusEl = document.getElementById('status');
+const manualToggle = document.getElementById('manualToggle');
+const manualBox = document.getElementById('manualBox');
+const manualText = document.getElementById('manualText');
+const progressbar = document.getElementById('progressbar');
+const progressfill = document.getElementById('progressfill');
+
+let destinations = []; // {city, state, raw}
+
+dropzone.addEventListener('click', ()=>fileInput.click());
+dropzone.addEventListener('dragover', e=>{e.preventDefault();dropzone.classList.add('drag');});
+dropzone.addEventListener('dragleave', ()=>dropzone.classList.remove('drag'));
+dropzone.addEventListener('drop', e=>{
+  e.preventDefault();dropzone.classList.remove('drag');
+  if(e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', e=>{
+  if(e.target.files.length) handleFile(e.target.files[0]);
+});
+
+manualToggle.addEventListener('click', ()=>{
+  manualBox.style.display = manualBox.style.display==='none' ? 'block' : 'none';
+});
+manualText.addEventListener('input', ()=>{
+  if(manualText.value.trim().length>0){
+    parseManual();
+  }
+});
+
+const pad2 = n => n.toString().padStart(2,'0');
+
+// Normaliza la fecha de "Delivery appt." (col. L) a {key: 'YYYY-MM-DD', label: texto legible}
+function parseDeliveryDate(raw){
+  if(raw===null || raw===undefined || raw==='') return {key:'', label:''};
+  if(raw instanceof Date && !isNaN(raw)){
+    const key = `${raw.getFullYear()}-${pad2(raw.getMonth()+1)}-${pad2(raw.getDate())}`;
+    const label = raw.toLocaleDateString('es-MX', {day:'2-digit', month:'short'});
+    return {key, label};
+  }
+  const s = raw.toString().trim();
+  if(!s) return {key:'', label:''};
+  // intenta extraer solo la parte de fecha si viene con hora, ej "7/30/2026 14:00"
+  const d = new Date(s);
+  if(!isNaN(d)){
+    const key = `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+    const label = d.toLocaleDateString('es-MX', {day:'2-digit', month:'short'});
+    return {key, label};
+  }
+  return {key:'', label:s}; // no se pudo parsear, se conserva el texto original
+}
+
+function handleFile(file){
+  filenameEl.textContent = '⏳ leyendo '+file.name+'…';
+  const reader = new FileReader();
+  reader.onload = (e)=>{
+    try{
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, {type:'array', cellDates:true});
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet, {header:1, defval:''});
+      destinations = [];
+      // start at row index 2 (row 3 in spreadsheet, 0-indexed row2) per VanGuard format, col I=8, J=9, L=11, P=15
+      let totalRows = 0;
+      for(let r=2; r<rows.length; r++){
+        const row = rows[r];
+        if(!row) continue;
+        const loadNum = (row[0]||'').toString().trim();
+        const city = (row[8]||'').toString().trim();
+        const state = (row[9]||'').toString().trim();
+        const deliveryRaw = row[11];
+        const regresos = (row[15]||'').toString().trim().toLowerCase();
+        if(city && state){
+          totalRows++;
+          if(regresos.includes('broker')){
+            const {key: deliveryKey, label: deliveryLabel} = parseDeliveryDate(deliveryRaw);
+            destinations.push({city, state, loadNum, deliveryKey, deliveryLabel});
+          }
+        }
+      }
+      if(totalRows===0){
+        filenameEl.textContent = '⚠️ no se encontraron datos en columnas I/J a partir de la fila 3.';
+        calcBtn.disabled = true;
+      } else if(destinations.length===0){
+        filenameEl.textContent = `⚠️ ${totalRows} filas con destino, pero ninguna con "Broker" en la columna P (Regresos).`;
+        calcBtn.disabled = true;
+      } else {
+        filenameEl.textContent = `✓ ${file.name} — ${destinations.length} de ${totalRows} filas con "Broker" en Regresos (col. P)`;
+        calcBtn.disabled = false;
+      }
+    }catch(err){
+      filenameEl.textContent = '⚠️ error leyendo el archivo: '+err.message;
+      calcBtn.disabled = true;
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function parseManual(){
+  const lines = manualText.value.split('\n').map(l=>l.trim()).filter(Boolean);
+  destinations = [];
+  for(const line of lines){
+    let parts = line.split('\t');
+    if(parts.length<2) parts = line.split(/—| - |,/);
+    if(parts.length>=2){
+      destinations.push({city: parts[0].trim(), state: parts[1].trim(), loadNum:'', deliveryKey:'', deliveryLabel:''});
+    }
+  }
+  if(destinations.length>0){
+    calcBtn.disabled = false;
+    statusEl.textContent = `${destinations.length} destinos detectados en el texto`;
+    statusEl.className = 'status';
+  }
+}
+
+calcBtn.addEventListener('click', runCalculation);
+
+async function runCalculation(){
+  const originStr = document.getElementById('origin').value.trim();
+  const radius = parseFloat(document.getElementById('radius').value) || 200;
+  if(!originStr){ statusEl.textContent='Escribe una ciudad de origen.'; statusEl.className='status err'; return; }
+  if(destinations.length===0){ statusEl.textContent='No hay destinos cargados.'; statusEl.className='status err'; return; }
+
+  calcBtn.disabled = true;
+  statusEl.textContent = 'Ubicando origen…';
+  statusEl.className = 'status';
+  progressbar.style.display='block';
+  progressfill.style.width='0%';
+
+  let originParts = originStr.split(',');
+  let originCity = originParts[0].trim();
+  let originState = originParts.length>1 ? originParts[1].trim() : '';
+  let originCoords = await geocode(originCity, originState);
+
+  if(!originCoords){
+    statusEl.textContent = 'No se pudo ubicar el origen. Verifica el nombre.';
+    statusEl.className = 'status err';
+    progressbar.style.display='none';
+    calcBtn.disabled = false;
+    return;
+  }
+
+  // dedupe destinations by city|state, keep counts + load info (número + fecha entrega)
+  const counts = {};
+  const loadInfo = {};
+  const uniqueList = [];
+  for(const d of destinations){
+    const k = lookupKey(d.city, d.state);
+    if(!counts[k]){ counts[k] = 0; loadInfo[k] = []; uniqueList.push(d); }
+    counts[k]++;
+    if(d.loadNum) loadInfo[k].push({loadNum:d.loadNum, deliveryKey:d.deliveryKey, deliveryLabel:d.deliveryLabel});
+  }
+
+  const results = [];
+  let done = 0;
+  for(const d of uniqueList){
+    const coords = await geocode(d.city, d.state);
+    done++;
+    progressfill.style.width = Math.round(done/uniqueList.length*100)+'%';
+    statusEl.textContent = `Calculando… ${done}/${uniqueList.length}`;
+    const k = lookupKey(d.city,d.state);
+    if(coords){
+      const dist = haversine(originCoords[0], originCoords[1], coords[0], coords[1]);
+      results.push({city:d.city, state:d.state, dist, count:counts[k], loads:loadInfo[k], ok:true});
+    } else {
+      results.push({city:d.city, state:d.state, dist:null, count:counts[k], loads:loadInfo[k], ok:false});
+    }
+  }
+
+  progressbar.style.display='none';
+  statusEl.textContent = `Listo — ${results.length} destinos únicos procesados`;
+  statusEl.className = 'status';
+  calcBtn.disabled = false;
+
+  renderResults(results, radius, originStr);
+}
+
+function renderResults(results, radius, originStr){
+  results.sort((a,b)=>{
+    if(a.dist===null) return 1;
+    if(b.dist===null) return -1;
+    return a.dist-b.dist;
+  });
+
+  const inRange = results.filter(r=>r.ok && r.dist<=radius);
+  const outRange = results.filter(r=>r.ok && r.dist>radius);
+  const failed = results.filter(r=>!r.ok);
+
+  const area = document.getElementById('resultsArea');
+
+  let html = `
+    <div class="summary-bar">
+      <div class="summary-card hit"><div class="n">${inRange.length}</div><div class="l">dentro de ${radius} mi</div></div>
+      <div class="summary-card miss"><div class="n">${outRange.length}</div><div class="l">fuera de rango</div></div>
+      <div class="summary-card"><div class="n">${failed.length}</div><div class="l">no ubicados</div></div>
+    </div>
+    <div class="panel">
+      <div class="table-controls">
+        <p class="panel-label" style="margin:0;"><span class="num">3</span> Resultados desde ${originStr}</p>
+        <select id="filterSelect">
+          <option value="all">Mostrar todos</option>
+          <option value="in" selected>Solo dentro de rango</option>
+        </select>
+      </div>
+      <table id="resultsTable">
+        <thead><tr><th>Load(s)</th><th>Ciudad</th><th>Estado</th><th>Distancia</th><th>¿En rango?</th><th>Filas en lista</th></tr></thead>
+        <tbody>
+  `;
+
+  for(const r of results){
+    const cls = r.ok ? (r.dist<=radius ? 'in-range' : 'out-range') : 'out-range';
+    const distText = r.ok ? Math.round(r.dist)+' mi' : '—';
+    const badge = !r.ok ? '<span class="badge fail">no ubicado</span>' : (r.dist<=radius ? '<span class="badge yes">sí</span>' : '<span class="badge no">no</span>');
+    const loadsText = (r.loads && r.loads.length) ? r.loads.map(l=>l.loadNum).join(', ') : '—';
+    html += `<tr class="${cls}" data-inrange="${r.ok && r.dist<=radius ? '1':'0'}">
+      <td class="dist-val">${loadsText}</td><td>${r.city}</td><td>${r.state}</td><td class="dist-val">${distText}</td><td>${badge}</td><td>${r.count}</td>
+    </tr>`;
+  }
+
+  html += `</tbody></table></div>
+    <div class="actions">
+      <button class="btn secondary" id="exportBtn">Exportar resultados a .xlsx</button>
+    </div>
+  `;
+
+  // ---------- Lista rápida de loads utilizables (dentro de rango) ----------
+  // aplana a nivel load: un renglón por cada load individual dentro de rango
+  const flatLoads = [];
+  for(const r of inRange){
+    const loadList = (r.loads && r.loads.length) ? r.loads : [{loadNum:'—', deliveryKey:'', deliveryLabel:''}];
+    for(const l of loadList){
+      flatLoads.push({...l, city:r.city, state:r.state, dist:r.dist});
+    }
+  }
+
+  html += `
+    <div class="panel">
+      <div class="table-controls">
+        <p class="panel-label" style="margin:0;"><span class="num">4</span> Lista rápida — loads que puedes usar</p>
+        <button class="btn secondary" id="copyListBtn" style="padding:6px 14px;font-size:12px;">Copiar lista</button>
+      </div>
+      <div class="row" style="margin-bottom:14px;align-items:flex-end;">
+        <div style="max-width:200px;">
+          <label class="field-label" for="deliveryFilter">Filtrar por fecha de entrega</label>
+          <input type="date" id="deliveryFilter">
+        </div>
+        <div style="flex:0;">
+          <button class="btn secondary" id="clearDateBtn" style="white-space:nowrap;">Ver todas las fechas</button>
+        </div>
+      </div>
+  `;
+
+  if(flatLoads.length===0){
+    html += `<div class="empty-state">Ningún destino quedó dentro de ${radius} mi desde ${originStr}.</div></div>`;
+  } else {
+    html += `<ol class="quicklist" id="quicklist">`;
+    for(const l of flatLoads){
+      const dateBadge = l.deliveryLabel ? `<span class="ql-date">${l.deliveryLabel}</span>` : `<span class="ql-date ql-date-none">sin fecha</span>`;
+      html += `<li data-date="${l.deliveryKey||''}">
+        <span class="ql-load">Load ${l.loadNum}</span>
+        <span class="ql-route">${originStr} <span class="ql-arrow">→</span> ${l.city}, ${l.state}</span>
+        ${dateBadge}
+        <span class="ql-dist">${Math.round(l.dist)} mi</span>
+      </li>`;
+    }
+    html += `</ol><div class="hint" id="dateEmptyMsg" style="display:none;">Ningún load entrega en esa fecha.</div></div>`;
+  }
+
+  area.innerHTML = html;
+
+  document.getElementById('filterSelect').addEventListener('change', (e)=>{
+    const val = e.target.value;
+    document.querySelectorAll('#resultsTable tbody tr').forEach(tr=>{
+      if(val==='all') tr.style.display='';
+      else tr.style.display = tr.dataset.inrange==='1' ? '' : 'none';
+    });
+  });
+  // apply default filter
+  document.querySelectorAll('#resultsTable tbody tr').forEach(tr=>{
+    if(tr.dataset.inrange!=='1') tr.style.display='none';
+  });
+
+  document.getElementById('exportBtn').addEventListener('click', ()=>{
+    exportResults(results, radius, originStr);
+  });
+
+  const deliveryFilter = document.getElementById('deliveryFilter');
+  const clearDateBtn = document.getElementById('clearDateBtn');
+  const dateEmptyMsg = document.getElementById('dateEmptyMsg');
+  function applyDateFilter(){
+    if(!deliveryFilter) return;
+    const val = deliveryFilter.value; // 'YYYY-MM-DD' o ''
+    let visibleCount = 0;
+    document.querySelectorAll('#quicklist li').forEach(li=>{
+      const show = !val || li.dataset.date===val;
+      li.style.display = show ? '' : 'none';
+      if(show) visibleCount++;
+    });
+    if(dateEmptyMsg) dateEmptyMsg.style.display = (val && visibleCount===0) ? 'block' : 'none';
+  }
+  if(deliveryFilter) deliveryFilter.addEventListener('change', applyDateFilter);
+  if(clearDateBtn) clearDateBtn.addEventListener('click', ()=>{
+    if(deliveryFilter) deliveryFilter.value='';
+    applyDateFilter();
+  });
+
+  const copyBtn = document.getElementById('copyListBtn');
+  if(copyBtn){
+    copyBtn.addEventListener('click', ()=>{
+      const lines = [];
+      document.querySelectorAll('#quicklist li').forEach(li=>{
+        if(li.style.display==='none') return; // respeta el filtro de fecha activo
+        const load = li.querySelector('.ql-load').textContent;
+        const route = li.querySelector('.ql-route').textContent.trim();
+        const date = li.querySelector('.ql-date').textContent;
+        const dist = li.querySelector('.ql-dist').textContent;
+        lines.push(`${load} — ${route} — ${date} — ${dist}`);
+      });
+      const text = lines.join('\n');
+      navigator.clipboard.writeText(text).then(()=>{
+        copyBtn.textContent = '✓ Copiado';
+        setTimeout(()=>{ copyBtn.textContent='Copiar lista'; }, 1500);
+      }).catch(()=>{
+        copyBtn.textContent = '⚠️ no se pudo copiar';
+        setTimeout(()=>{ copyBtn.textContent='Copiar lista'; }, 1500);
+      });
+    });
+  }
+}
+
+function exportResults(results, radius, originStr){
+  const data = results.map(r=>({
+    'Load(s)': (r.loads && r.loads.length) ? r.loads.map(l=>l.loadNum).join(', ') : '',
+    'Fecha(s) entrega': (r.loads && r.loads.length) ? r.loads.map(l=>l.deliveryLabel||'—').join(', ') : '',
+    'Ciudad': r.city,
+    'Estado': r.state,
+    'Distancia (mi, aprox)': r.ok ? Math.round(r.dist) : 'no ubicado',
+    'Dentro de rango': r.ok ? (r.dist<=radius?'Sí':'No') : 'N/A',
+    'Filas en lista original': r.count
+  }));
+  const ws = XLSX.utils.json_to_sheet(data);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Distancias');
+  XLSX.writeFile(wb, `distancias_desde_${originStr.replace(/[, ]+/g,'_')}.xlsx`);
+}
+</script>
+</body>
+</html>
